@@ -1,0 +1,39 @@
+dataset:
+  name: braatz_tep
+  raw_dir: data/tep_raw
+  val_split_len: 320
+  context_len: 128
+  horizon: 32
+  train_stride: 2
+  val_stride: 4
+  test_stride: 16
+  fault_onset: 160
+
+signals:
+  - {col: XMEAS_1,  label: "A Feed (kscmh)",           unit_op: feed,       quantity: flow,        role: disturbance}
+  - {col: XMEAS_7,  label: "Reactor Pressure (kPa)",   unit_op: reactor,    quantity: pressure,    role: controlled}
+  - {col: XMEAS_9,  label: "Reactor Temp (C)",         unit_op: reactor,    quantity: temperature, role: controlled}
+  - {col: XMEAS_11, label: "Separator Temp (C)",       unit_op: separator,  quantity: temperature, role: controlled}
+  - {col: XMEAS_13, label: "Separator Pressure (kPa)", unit_op: separator,  quantity: pressure,    role: state}
+  - {col: XMEAS_16, label: "Stripper Pressure (kPa)",  unit_op: stripper,   quantity: pressure,    role: state}
+  - {col: XMEAS_18, label: "Stripper Temp (C)",        unit_op: stripper,   quantity: temperature, role: controlled}
+  - {col: XMEAS_20, label: "Compressor Work (kW)",     unit_op: compressor, quantity: power,       role: load}
+
+faults:
+  0:  {prefix: d00, name: "Normal (Fault-Free)",             archetype: control}
+  1:  {prefix: d01, name: "IDV(1): A/C Feed Ratio Step",     archetype: step}
+  4:  {prefix: d04, name: "IDV(4): Reactor Cooling Step",    archetype: step}
+  5:  {prefix: d05, name: "IDV(5): Condenser Cooling Step",  archetype: compensated}
+  6:  {prefix: d06, name: "IDV(6): A Feed Loss Step",        archetype: severe_step}
+  8:  {prefix: d08, name: "IDV(8): Feed Comp. Random Var.",  archetype: random_var}
+  11: {prefix: d11, name: "IDV(11): Reactor Cooling Rand.",  archetype: random_var}
+  13: {prefix: d13, name: "IDV(13): Reaction Kinetics Drift", archetype: slow_drift}
+  14: {prefix: d14, name: "IDV(14): Cooling Valve Sticking", archetype: sticking_valve}
+
+training:
+  seeds: [42, 123, 7]
+  epochs: 65
+  patience: 12
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0002

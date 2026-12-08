@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tsfms-on-tep"
+version = "0.2.0"
+description = "Benchmarking Time Series Foundation Models, physics-informed plant networks, and live fault forecasting on the Tennessee Eastman Process."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14",
+    "hmmlearn>=0.3",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "torch>=2.4",
+    "ncps>=1.0",
+]
+
+[project.optional-dependencies]
+tsfm = [
+    "chronos-forecasting>=3.0",
+    "granite-tsfm",
+    "timesfm",
+    "tirex-ts",
+]
+dev = ["pytest>=8.0"]
+app = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "websockets>=12.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,222 @@
+{
+  "mean": {
+    "Chronos-3 (Zero-Shot)": {
+      "RMSE": 0.8672,
+      "MAE": 0.6749,
+      "R2": 0.6104,
+      "Phys_dP_Err_kPa": 0.3479,
+      "F1_Score": 0.6852,
+      "ROC_AUC": 0.7008,
+      "FAR_%": 23.7981,
+      "IDV6_F1": 0.2961,
+      "Macro_F1_9Class": 0.4975,
+      "Latency_ms": 15.5025
+    },
+    "Chronos-3 + Shuffled Graph (Control)": {
+      "RMSE": 0.9102,
+      "MAE": 0.7152,
+      "R2": 0.5708,
+      "Phys_dP_Err_kPa": 0.3995,
+      "F1_Score": 0.8386,
+      "ROC_AUC": 0.8917,
+      "FAR_%": 10.5369,
+      "IDV6_F1": 0.9996,
+      "Macro_F1_9Class": 0.6012,
+      "Latency_ms": 15.6525
+    },
+    "Chronos-3 + Real P&ID Graph Adapter": {
+      "RMSE": 0.914,
+      "MAE": 0.7184,
+      "R2": 0.5672,
+      "Phys_dP_Err_kPa": 0.4154,
+      "F1_Score": 0.8189,
+      "ROC_AUC": 0.8767,
+      "FAR_%": 10.8173,
+      "IDV6_F1": 0.9994,
+      "Macro_F1_9Class": 0.5521,
+      "Latency_ms": 15.6525
+    },
+    "PINN-PlantNet (Full: P&ID + Meta + Phys)": {
+      "RMSE": 1.0751,
+      "MAE": 0.8458,
+      "R2": 0.4012,
+      "Phys_dP_Err_kPa": 0.5275,
+      "F1_Score": 0.7993,
+      "ROC_AUC": 0.8837,
+      "FAR_%": 1.9231,
+      "IDV6_F1": 0.9987,
+      "Macro_F1_9Class": 0.5795,
+      "Latency_ms": 0.0518
+    },
+    "Ablation B: PINN (Shuffled P&ID Control)": {
+      "RMSE": 1.0818,
+      "MAE": 0.8507,
+      "R2": 0.3936,
+      "Phys_dP_Err_kPa": 0.4843,
+      "F1_Score": 0.7949,
+      "ROC_AUC": 0.8824,
+      "FAR_%": 1.5224,
+      "IDV6_F1": 0.9987,
+      "Macro_F1_9Class": 0.5794,
+      "Latency_ms": 0.0474
+    },
+    "Ablation C: PINN (No Graph Mixing)": {
+      "RMSE": 1.0867,
+      "MAE": 0.8524,
+      "R2": 0.3882,
+      "Phys_dP_Err_kPa": 0.5084,
+      "F1_Score": 0.8009,
+      "ROC_AUC": 0.8826,
+      "FAR_%": 2.1234,
+      "IDV6_F1": 0.9987,
+      "Macro_F1_9Class": 0.5779,
+      "Latency_ms": 0.0365
+    },
+    "Ablation A: PINN (No Physics Loss)": {
+      "RMSE": 1.0872,
+      "MAE": 0.8532,
+      "R2": 0.3877,
+      "Phys_dP_Err_kPa": 0.7939,
+      "F1_Score": 0.7889,
+      "ROC_AUC": 0.8803,
+      "FAR_%": 1.5224,
+      "IDV6_F1": 0.9987,
+      "Macro_F1_9Class": 0.5769,
+      "Latency_ms": 0.0465
+    },
+    "CfC-LNN (Liquid Neural Net)": {
+      "RMSE": 1.1002,
+      "MAE": 0.8599,
+      "R2": 0.3727,
+      "Phys_dP_Err_kPa": 0.7228,
+      "F1_Score": 0.7138,
+      "ROC_AUC": 0.8204,
+      "FAR_%": 4.7276,
+      "IDV6_F1": 0.322,
+      "Macro_F1_9Class": 0.5614,
+      "Latency_ms": 6.1952
+    },
+    "LSTM (Tuned Baseline)": {
+      "RMSE": 1.1789,
+      "MAE": 0.9473,
+      "R2": 0.2798,
+      "Phys_dP_Err_kPa": 0.6249,
+      "F1_Score": 0.8167,
+      "ROC_AUC": 0.8863,
+      "FAR_%": 3.2051,
+      "IDV6_F1": 0.9994,
+      "Macro_F1_9Class": 0.6015,
+      "Latency_ms": 0.0329
+    }
+  },
+  "std": {
+    "Chronos-3 (Zero-Shot)": {
+      "RMSE": 0.0,
+      "MAE": 0.0,
+      "R2": 0.0,
+      "Phys_dP_Err_kPa": 0.0,
+      "F1_Score": 0.0,
+      "ROC_AUC": 0.0,
+      "FAR_%": 0.0,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0,
+      "Latency_ms": 0.0
+    },
+    "Chronos-3 + Shuffled Graph (Control)": {
+      "RMSE": 0.0011,
+      "MAE": 0.0007,
+      "R2": 0.001,
+      "Phys_dP_Err_kPa": 0.0078,
+      "F1_Score": 0.0172,
+      "ROC_AUC": 0.0042,
+      "FAR_%": 1.6318,
+      "IDV6_F1": 0.0004,
+      "Macro_F1_9Class": 0.0245,
+      "Latency_ms": 0.0
+    },
+    "Chronos-3 + Real P&ID Graph Adapter": {
+      "RMSE": 0.004,
+      "MAE": 0.003,
+      "R2": 0.0038,
+      "Phys_dP_Err_kPa": 0.0172,
+      "F1_Score": 0.0061,
+      "ROC_AUC": 0.0046,
+      "FAR_%": 0.8413,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0109,
+      "Latency_ms": 0.0
+    },
+    "PINN-PlantNet (Full: P&ID + Meta + Phys)": {
+      "RMSE": 0.0089,
+      "MAE": 0.0078,
+      "R2": 0.0099,
+      "Phys_dP_Err_kPa": 0.0162,
+      "F1_Score": 0.0018,
+      "ROC_AUC": 0.0027,
+      "FAR_%": 0.0,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0018,
+      "Latency_ms": 0.0088
+    },
+    "Ablation B: PINN (Shuffled P&ID Control)": {
+      "RMSE": 0.0167,
+      "MAE": 0.0127,
+      "R2": 0.0187,
+      "Phys_dP_Err_kPa": 0.0244,
+      "F1_Score": 0.0011,
+      "ROC_AUC": 0.0016,
+      "FAR_%": 0.455,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0053,
+      "Latency_ms": 0.0007
+    },
+    "Ablation C: PINN (No Graph Mixing)": {
+      "RMSE": 0.01,
+      "MAE": 0.0098,
+      "R2": 0.0113,
+      "Phys_dP_Err_kPa": 0.0166,
+      "F1_Score": 0.0048,
+      "ROC_AUC": 0.0006,
+      "FAR_%": 0.1836,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0065,
+      "Latency_ms": 0.0022
+    },
+    "Ablation A: PINN (No Physics Loss)": {
+      "RMSE": 0.0107,
+      "MAE": 0.0113,
+      "R2": 0.012,
+      "Phys_dP_Err_kPa": 0.013,
+      "F1_Score": 0.0083,
+      "ROC_AUC": 0.0012,
+      "FAR_%": 0.1836,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0081,
+      "Latency_ms": 0.0021
+    },
+    "CfC-LNN (Liquid Neural Net)": {
+      "RMSE": 0.0295,
+      "MAE": 0.023,
+      "R2": 0.0338,
+      "Phys_dP_Err_kPa": 0.0737,
+      "F1_Score": 0.0325,
+      "ROC_AUC": 0.0042,
+      "FAR_%": 3.2079,
+      "IDV6_F1": 0.1043,
+      "Macro_F1_9Class": 0.0207,
+      "Latency_ms": 0.1529
+    },
+    "LSTM (Tuned Baseline)": {
+      "RMSE": 0.024,
+      "MAE": 0.017,
+      "R2": 0.0293,
+      "Phys_dP_Err_kPa": 0.1102,
+      "F1_Score": 0.0057,
+      "ROC_AUC": 0.003,
+      "FAR_%": 0.2776,
+      "IDV6_F1": 0.0,
+      "Macro_F1_9Class": 0.0063,
+      "Latency_ms": 0.0023
+    }
+  }
+}
