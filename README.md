@@ -60,7 +60,32 @@ Zero-shot TSFMs lead on steady-state forecasting, yet collapse on sustained step
 
 ![Chronos-3 text steering and multivariate results](results/chronos3_text_and_multivariate.png)
 
-## Quick start
+## Interactive Web App (TEP Forecast Bench)
+
+The repo also includes a live web workbench (`backend/` + `frontend/`) built with FastAPI, WebSockets, React, TypeScript, and Tailwind:
+
+- **Live Process Flowsheet (PFD):** Interactive CAD-style TEP flowsheet (Reactor, Condenser, Separator, Stripper, Compressor) streaming real-time 32-step forecasts and P10-P90 intervals from `Chronos-3 (Zero-Shot)`, `Chronos-3 + Plant Adapter`, `IBM TTM-R2 (Fine-Tuned)`, `PINN-PlantNet`, `LSTM`, and `HMM` across injectable faults (`IDV(0)` to `IDV(14)`).
+- **Interactive Diagnostic Assets:** Native React/SVG **Forecast vs. Fault Detection** scatter plot, **Chronos-3 Context & Text Lab** (`Conditions` / `XMV Impact` toggle), **Per-Fault Detection F1 Heatmap** (clicking any `IDV` header jumps straight to simulating that fault in the PFD), **9x9 Multiclass Confusion Matrix**, and **3-Seed Ablation** table.
+
+### Run the app locally
+
+```bash
+# 1. Install Python package + app dependencies
+pip install -e ".[app,tsfm,dev]"
+pytest
+
+# 2. Start the FastAPI backend (GPU recommended for Chronos-3)
+uvicorn backend.app:app --host 127.0.0.1 --port 8000
+
+# 3. In a second terminal, start the React frontend
+cd frontend
+npm install
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**.
+
+## Quick start (notebooks only)
 
 Both notebooks auto-download the Braatz TEP `.dat` files if missing and run on a single 8 GB GPU (tested on an NVIDIA RTX 3060 Ti).
 

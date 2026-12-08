@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --shell-bg: #f6f6f4;
+  --outer-bg: #e7ebea;
+  --surface: #ffffff;
+  --surface-sage: #dce4dd;
+  --surface-amber: #ff8c3a;
+  --surface-fault: #dc2626;
+  --border-soft: #e5e6e2;
+  --ink: #161716;
+  --ink-secondary: #525552;
+  --ink-muted: #828682;
+  --pill-dark: #18181b;
+  --data-cobalt: #1d4ed8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--shell-bg);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(24, 24, 27, 0.14);
+  color: var(--ink);
+}
+
+.font-mono-num {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pfdFlow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.pfd-stream-active {
+  stroke-dasharray: 5 3;
+  animation: pfdFlow 1.5s linear infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbcecb;
+  border-radius: 999px;
+}
