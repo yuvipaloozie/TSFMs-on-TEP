@@ -1,0 +1,5 @@
+Mechanism,RMSE,Mean_Pred_z,Shift_vs_Base_z
+0. No Text (Baseline),8.9407,0.139,0.0
+1. Pure Semantics Only,8.6637,-0.138,-0.277
+2. Semantics + value_hints,1.8116,-6.994,-7.133
+3. Semantics + Hard Bounds (ceiling),0.4982,-8.305,-8.444

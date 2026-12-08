@@ -21,6 +21,7 @@ Industrial process data is a different regime. Closed-loop PID controllers activ
 |---|---|---|
 | [`01_tep_tsfm_vs_baselines_benchmark.ipynb`](notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) | 11-model benchmark across normal forecasting, binary fault detection, and multiclass fault diagnosis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) |
 | [`02_chronos3_text_steering_and_multivariate.ipynb`](notebooks/02_chronos3_text_steering_and_multivariate.ipynb) | `Chronos-3` joint multivariate (`8 XMEAS`), `11 XMV` valve covariates, and `Qwen3-Embedding` text steering | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/02_chronos3_text_steering_and_multivariate.ipynb) |
+| [`03_chronos3_text_steering_depth_study.ipynb`](notebooks/03_chronos3_text_steering_depth_study.ipynb) | 6-level text-steering depth ladder (`L0` to `L5`) and mechanism isolation (`semantics` vs. `value_hints` vs. `bounds`) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/03_chronos3_text_steering_depth_study.ipynb) |
 
 All experiments run on the Prof. Richard Braatz TEP dataset (`d00.dat` to `d15_te.dat`, 3-minute sampling, context `L = 128`, horizon `H = 32`, 8 coupled sensors) with scalers fit strictly on normal training data (`d00.dat`).
 
@@ -59,6 +60,17 @@ Zero-shot TSFMs lead on steady-state forecasting, yet collapse on sustained step
 - **Fault-onset operator logs act as a soft prior:** at `t = 160` on `IDV(6)` (zero post-fault steps visible), an alarm statement shifts `A_Feed` downward right away (`-1.93%` focus RMSE) without modeling a full trip.
 
 ![Chronos-3 text steering and multivariate results](results/chronos3_text_and_multivariate.png)
+
+## 3. Chronos-3 text-steering depth & mechanism isolation (Notebook 3)
+
+| Mechanism (`IDV(6)` A-Feed Loss at `t = 160`, 0 post-fault steps seen) | RMSE | Mean Forecast (z) | Shift vs. Baseline |
+|---|---:|---:|---:|
+| 0. No Text (Baseline) | 8.9407 | +0.139 | 0.000 |
+| 1. Pure Semantics Only (`Qwen3-Embedding` prose) | 8.6637 | -0.138 | -0.277 |
+| 2. Semantics + `value_hints` (scale anchor, no clipping) | **1.8116** | **-6.994** | **-7.133** |
+| 3. Semantics + Hard Physical Bounds (`floor`/`ceiling`) | **0.4982** | **-8.305** | **-8.444** |
+
+Pure English prose barely moves an industrial forecast (`-0.28` sigma on an `-8.8` sigma trip). Adding numeric `value_hints` without any clipping shifts the forecast `-7.13` sigma (`-79.7%` RMSE), while slow drift (`IDV(13)`) drops `-14.9%` to `-19.2%` RMSE from directional text alone. On normal steady-state loops, every text depth level hurts accuracy (`+8%` to `+33%` RMSE).
 
 ## Interactive Web App (TEP Forecast Bench)
 

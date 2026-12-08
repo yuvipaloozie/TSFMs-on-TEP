@@ -1,0 +1,25 @@
+Case,Sensor,Level,RMSE,MAE,Mean_Shift_vs_L0,Abs_Shift_vs_L0,PICP_80%,Latency_ms
+IDV(6) Severe Step,A_Feed,L0: No Text,8.9407,8.9404,0.0,0.0,0.0,1420.1
+IDV(6) Severe Step,A_Feed,L1: Generic Alarm,8.8991,8.899,-0.0414,0.0652,0.0,3483.8
+IDV(6) Severe Step,A_Feed,L2: Directional Log,8.657,8.6569,-0.2835,0.2835,0.0,195.4
+IDV(6) Severe Step,A_Feed,L3: Log + Scale Hint,2.642,2.6334,-6.307,6.307,6.2,161.3
+IDV(6) Severe Step,A_Feed,L4: Schedule + Bounds,0.4982,0.4963,-8.444,8.444,0.0,176.3
+IDV(6) Severe Step,A_Feed,L5: Opposite Control,10.1333,10.1316,1.1912,1.1912,0.0,175.5
+IDV(4) PID Spike,Reactor_Temp,L0: No Text,2.342,1.374,0.0,0.0,68.8,122.1
+IDV(4) PID Spike,Reactor_Temp,L1: Generic Alarm,2.3347,1.3643,-0.0367,0.037,68.8,177.9
+IDV(4) PID Spike,Reactor_Temp,L2: Directional Log,2.3331,1.4553,0.1607,0.1607,68.8,172.5
+IDV(4) PID Spike,Reactor_Temp,L3: Log + Scale Hint,2.3575,1.5664,0.4909,0.5011,75.0,180.7
+IDV(4) PID Spike,Reactor_Temp,L4: Schedule + Bounds,2.303,1.4303,0.1883,0.2206,68.8,167.7
+IDV(4) PID Spike,Reactor_Temp,L5: Opposite Control,3.4079,2.5243,-2.5273,2.5273,37.5,167.9
+IDV(13) Slow Drift,Reactor_Press,L0: No Text,6.3671,4.9104,0.0,0.0,50.0,131.7
+IDV(13) Slow Drift,Reactor_Press,L1: Generic Alarm,5.9147,4.4951,-0.4351,0.4388,50.0,149.5
+IDV(13) Slow Drift,Reactor_Press,L2: Directional Log,5.4171,4.1497,-0.8089,0.8089,53.1,146.6
+IDV(13) Slow Drift,Reactor_Press,L3: Log + Scale Hint,5.4625,4.1577,-0.8031,0.8031,50.0,159.0
+IDV(13) Slow Drift,Reactor_Press,L4: Schedule + Bounds,5.1423,3.8971,-1.1811,1.1811,53.1,159.6
+IDV(13) Slow Drift,Reactor_Press,L5: Opposite Control,5.9619,4.572,-0.3578,0.4089,40.6,150.0
+Normal Steady-State,Reactor_Press,L0: No Text,1.3782,1.2832,0.0,0.0,87.5,105.7
+Normal Steady-State,Reactor_Press,L1: Generic Alarm,1.4942,1.3802,-0.0971,0.1186,84.4,154.0
+Normal Steady-State,Reactor_Press,L2: Directional Log,1.574,1.4627,-0.1795,0.1888,75.0,138.3
+Normal Steady-State,Reactor_Press,L3: Log + Scale Hint,1.491,1.3813,-0.0981,0.1052,56.2,143.1
+Normal Steady-State,Reactor_Press,L4: Schedule + Bounds,1.838,1.7218,-0.4387,0.4387,34.4,158.8
+Normal Steady-State,Reactor_Press,L5: Opposite Control,0.7559,0.6329,0.6751,0.6751,100.0,151.8
