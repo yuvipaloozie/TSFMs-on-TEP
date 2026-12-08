@@ -1,0 +1,5 @@
+Fault,Window,Focus_Sensors,RMSE_Focus_NoText,RMSE_Focus_OpLogText,Focus_RMSE_Change_%,RMSE_All8_NoText,RMSE_All8_OpLogText
+IDV(6) A-Feed Loss,"Onset (t=160, 0 steps seen)","A_Feed, Reactor_Press, Sep_Press, Stripper_Press",6.1193,6.0015,-1.93,4.6991,4.6241
+IDV(6) A-Feed Loss,"Early (t=164, 4 steps seen)","A_Feed, Reactor_Press, Sep_Press, Stripper_Press",6.6865,7.0858,5.97,5.0736,5.3776
+IDV(4) Cooling Step,"Onset (t=160, 0 steps seen)",Reactor_Temp,2.3129,2.3871,3.21,1.2109,1.211
+IDV(4) Cooling Step,"Early (t=164, 4 steps seen)",Reactor_Temp,1.3171,1.4444,9.66,0.9171,0.991
