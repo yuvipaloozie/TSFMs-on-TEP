@@ -1,24 +1,28 @@
 # TSFMs on TEP
 
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch CUDA](https://img.shields.io/badge/PyTorch-CUDA%2012.6-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Dataset: Braatz TEP](https://img.shields.io/badge/Dataset-Braatz%20TEP-2E6F5E)](https://github.com/camaramm/tennessee-eastman-profBraatz)
-[![License: MIT](https://img.shields.io/badge/License-MIT-4A5568.svg)](#license)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![Chronos-3](https://img.shields.io/badge/Chronos--3-FF9900?style=for-the-badge&logo=amazon&logoColor=white)
+![Timestral-209M](https://img.shields.io/badge/Timestral--209M-F24E1E?style=for-the-badge)
+![TimesFM 2.5](https://img.shields.io/badge/TimesFM%202.5-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Granite TTM-R2](https://img.shields.io/badge/Granite%20TTM--R2-052FAD?style=for-the-badge)
+![TiRex](https://img.shields.io/badge/TiRex-111827?style=for-the-badge)
+![PINN-PlantNet](https://img.shields.io/badge/PINN--PlantNet-2E6F5E?style=for-the-badge)
+![LSTM | HMM | ARIMA](https://img.shields.io/badge/LSTM%20%7C%20HMM%20%7C%20ARIMA-4A5568?style=for-the-badge)
+![Braatz TEP](https://img.shields.io/badge/Dataset-Braatz%20TEP-2C6E8F?style=for-the-badge)
 
-**Zero-shot Time Series Foundation Models win steady-state forecasting on a chemical plant, then miss a major feed-loss trip.**
+Time series modeling in industry has historically meant fitting a dedicated model for every sensor, loop, or unit from scratch. Time Series Foundation Models (TSFMs) take the opposite approach: pretrained on billions of time points across energy, weather, web traffic, and retail, models like Chronos-3, TimesFM 2.5, Timestral-209M, Granite TTM-R2, and TiRex generate zero-shot forecasts on unseen series with no task-specific training.
 
-On the Tennessee Eastman Process (TEP), `Amazon Chronos-3` ranks first out of 11 models on normal closed-loop forecasting (`0.8672` RMSE), yet collapses to `0.296` F1 on `IDV(6)` (A-feed loss). Because a zero-shot forecaster quickly treats a sustained fault as the new baseline, its residuals vanish within a few steps.
-
-This repo benchmarks five open-weight TSFMs (`Chronos-3`, `Timestral-209M`, `TimesFM 2.5`, `IBM TTM-R2`, `TiRex`) against classical, deep learning, and physics-informed baselines, then tests what actually fixes them: normal-trained adapters, joint multivariate context, PID valve covariates, and Chronos-3 text steering.
+Industrial process data is a different regime. Closed-loop PID controllers actively reject disturbances and pin sensors near setpoint, while sustained faults can look like a new steady state if a model adapts too quickly. This repo tests five open-weight TSFMs against classical (`ARIMA`, `Gaussian HMM`), deep learning (`LSTM`), and physics-informed (`PINN-PlantNet`) baselines on the Tennessee Eastman Process (TEP), then probes whether multivariate coupling, PID valve covariates, text steering, or lightweight normal-trained adapters close the gap.
 
 ## Notebooks
 
-| Notebook | Focus | Launch |
+| Notebook | What it tests | Launch |
 |---|---|---|
-| [`01_tep_tsfm_vs_baselines_benchmark.ipynb`](notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) | 11-model shootout across forecasting, binary fault detection, and multiclass fault diagnosis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) |
+| [`01_tep_tsfm_vs_baselines_benchmark.ipynb`](notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) | 11-model benchmark across normal forecasting, binary fault detection, and multiclass fault diagnosis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) |
 | [`02_chronos3_text_steering_and_multivariate.ipynb`](notebooks/02_chronos3_text_steering_and_multivariate.ipynb) | `Chronos-3` joint multivariate (`8 XMEAS`), `11 XMV` valve covariates, and `Qwen3-Embedding` text steering | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/02_chronos3_text_steering_and_multivariate.ipynb) |
 
-All experiments use the Braatz TEP dataset (`d00.dat` to `d15_te.dat`, 3-minute sampling, context `L = 128`, horizon `H = 32`, 8 coupled sensors) with scalers fit strictly on normal training data (`d00.dat`).
+All experiments run on the Prof. Richard Braatz TEP dataset (`d00.dat` to `d15_te.dat`, 3-minute sampling, context `L = 128`, horizon `H = 32`, 8 coupled sensors) with scalers fit strictly on normal training data (`d00.dat`).
 
 ## 1. Forecasting vs. fault detection
 
@@ -33,7 +37,7 @@ All experiments use the Braatz TEP dataset (`d00.dat` to `d15_te.dat`, 3-minute 
 | TimesFM 2.5 (Zero-Shot) | 1.2184 | 0.2310 | 71.5% | 0.629 | 0.289 | 1391.0 |
 | Gaussian HMM | n/a | n/a | n/a | 0.952 | 0.999 | 0.21 |
 
-Pairing frozen Chronos-3 forecasts with a small normal-trained plant adapter lifts `IDV(6)` F1 from `0.296` to `0.999` while keeping top-tier forecast accuracy.
+Zero-shot TSFMs lead on steady-state forecasting, yet collapse on sustained step faults like `IDV(6)` (A-feed loss) because they quickly treat the faulted level as the new baseline. Pairing frozen Chronos-3 forecasts with a small normal-trained plant adapter lifts `IDV(6)` F1 from `0.296` to `0.999` while keeping top-tier forecast accuracy.
 
 ![Forecast leaderboard and horizon decay](results/03_forecast_leaderboard_and_horizon_decay.png)
 ![Fault detection ROC, PR, and F1](results/04_fault_detection_roc_pr_and_f1.png)
@@ -49,10 +53,10 @@ Pairing frozen Chronos-3 forecasts with a small normal-trained plant adapter lif
 | Text: PID Setpoint Waypoint (`0.0`) | 1.1219 | 0.8784 | 0.1910 | 75.19% | 47.48 |
 | Text: Wrong-Domain Placebo (Upward Surge) | 1.1511 | 0.8990 | 0.1483 | 81.10% | 39.32 |
 
-- **Joint multivariate (`8 XMEAS`)** trims MAE by 2.4% (`0.6667` to `0.6504`), helping coupled feed and temperature channels.
+- **Joint multivariate (`8 XMEAS`)** trims MAE by 2.4% (`0.6667` to `0.6504`), improving coupled feed and temperature channels.
 - **11 past-only `XMV` valves hurt (+9.6% RMSE):** closed-loop PID valve chatter without future moves dilutes attention on the pressure loop (+21% to +24% RMSE).
-- **Steady-state text hurts (~+30% RMSE):** Chronos-3's text path responds to direction (`PID Waypoint` beats the `Upward Surge` placebo), but carries a heavy penalty on stationary process noise.
-- **Fault-onset operator logs act as a soft prior:** at `t = 160` on `IDV(6)` (zero post-fault steps visible), an alarm statement shifts `A_Feed` downward immediately (`-1.93%` focus RMSE) without modeling a full trip.
+- **Steady-state text hurts (~+30% RMSE):** Chronos-3 responds to text direction (`PID Waypoint` beats the `Upward Surge` placebo), but engaging the text path carries a heavy penalty on stationary process noise.
+- **Fault-onset operator logs act as a soft prior:** at `t = 160` on `IDV(6)` (zero post-fault steps visible), an alarm statement shifts `A_Feed` downward right away (`-1.93%` focus RMSE) without modeling a full trip.
 
 ![Chronos-3 text steering and multivariate results](results/chronos3_text_and_multivariate.png)
 
