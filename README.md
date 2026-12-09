@@ -21,7 +21,7 @@ Industrial process data is a different regime. Closed-loop PID controllers activ
 |---|---|---|
 | [`01_tep_tsfm_vs_baselines_benchmark.ipynb`](notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) | 11-model benchmark across normal forecasting, binary fault detection, and multiclass fault diagnosis | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/01_tep_tsfm_vs_baselines_benchmark.ipynb) |
 | [`02_chronos3_text_steering_and_multivariate.ipynb`](notebooks/02_chronos3_text_steering_and_multivariate.ipynb) | `Chronos-3` joint multivariate (`8 XMEAS`), `11 XMV` valve covariates, and `Qwen3-Embedding` text steering | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/02_chronos3_text_steering_and_multivariate.ipynb) |
-| [`03_chronos3_text_steering_depth_study.ipynb`](notebooks/03_chronos3_text_steering_depth_study.ipynb) | 6-level text-steering depth ladder (`L0` to `L5`) and mechanism isolation (`semantics` vs. `value_hints` vs. `bounds`) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/03_chronos3_text_steering_depth_study.ipynb) |
+| [`03_chronos3_text_steering_depth_study.ipynb`](notebooks/03_chronos3_text_steering_depth_study.ipynb) | Official Chronos-3 `v1` grammar study, zero-leakage pre-event log pipeline, 9-regime TEP matrix, rolling-window & false-alarm stress tests, and `Qwen3-Embedding-0.6B` semantic router | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvipaloozie/TSFMs-on-TEP/blob/main/notebooks/03_chronos3_text_steering_depth_study.ipynb) |
 
 All experiments run on the Prof. Richard Braatz TEP dataset (`d00.dat` to `d15_te.dat`, 3-minute sampling, context `L = 128`, horizon `H = 32`, 8 coupled sensors) with scalers fit strictly on normal training data (`d00.dat`).
 
@@ -61,16 +61,48 @@ Zero-shot TSFMs lead on steady-state forecasting, yet collapse on sustained step
 
 ![Chronos-3 text steering and multivariate results](results/chronos3_text_and_multivariate.png)
 
-## 3. Chronos-3 text-steering depth & mechanism isolation (Notebook 3)
+## 3. Official Chronos-3 `v1` text steering & zero-leakage operational pipeline (Notebook 3)
 
-| Mechanism (`IDV(6)` A-Feed Loss at `t = 160`, 0 post-fault steps seen) | RMSE | Mean Forecast (z) | Shift vs. Baseline |
-|---|---:|---:|---:|
-| 0. No Text (Baseline) | 8.9407 | +0.139 | 0.000 |
-| 1. Pure Semantics Only (`Qwen3-Embedding` prose) | 8.6637 | -0.138 | -0.277 |
-| 2. Semantics + `value_hints` (scale anchor, no clipping) | **1.8116** | **-6.994** | **-7.133** |
-| 3. Semantics + Hard Physical Bounds (`floor`/`ceiling`) | **0.4982** | **-8.305** | **-8.444** |
+Amazon's Chronos-3 text-steering spec (`chronos/chronos3/text/prompts/v1/system.md`) is **not** designed for raw chemical-engineering prose or equipment tag names. It expects a domain-free restricted vocabulary (`level_shift`, `jump`, `mean_trend`, `volatility_regime`, `waypoint`) paired with structured `episodes` and `value_hints`, and an empty statement list (`text=None`) when no exogenous event is active.
 
-Pure English prose barely moves an industrial forecast (`-0.28` sigma on an `-8.8` sigma trip). Adding numeric `value_hints` without any clipping shifts the forecast `-7.13` sigma (`-79.7%` RMSE), while slow drift (`IDV(13)`) drops `-14.9%` to `-19.2%` RMSE from directional text alone. On normal steady-state loops, every text depth level hurts accuracy (`+8%` to `+33%` RMSE).
+![Operational logs to Chronos-3 forecast architecture](results/chronos3_operational_pipeline_architecture.png)
+
+### Raw pre-event operator logs -> Chronos-3 `v1` translation examples (zero future leakage)
+
+Every example below uses only pre-event shift logs available **prior** to onset (`t <= t0`) and context-only / training-only statistics:
+
+| Scenario & Sensor | Raw Pre-Event Operator Log (`t <= t0`) | Translated Chronos-3 `v1` Statement | Outcome vs. No-Text |
+|---|---|---|---|
+| **`IDV(6)` Feed Isolation** (`A_Feed`, kscmh) | *"isolating A-fd blk vlv @ shift chg; flow going to 0"* | `"a lasting negative level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with values at exactly 0 while it lasts."` (`value_hints=(0.0,)`) | **-99.5% RMSE** (`0.2565 -> 0.0012`; pure `v1` without hints: **-64.3%** vs. `-3.2%` raw prose) |
+| **`IDV(4)` Cooling Switchover** (`Reactor_Temp`, C) | *"CW hdr swap in progress, expect brief rx T bump before PID catches"* | `"a one-off positive shock, at 0 steps into the forecast window, decaying exponentially over 8 steps, with its extreme at about 120.52."` (`value_hints=(120.52, 120.40)`) | **-12.8% RMSE** (`0.0434 -> 0.0379 C`) |
+| **`IDV(14)` Sticky Valve** (`Reactor_Temp`, C) | *"rx CW control valve sticking and hunting, expect wide temp swings"* | `"volatility steps to a noisier level and holds, starting 0 steps into the forecast window, with volatility roughly 8.0x the baseline."` (`type="volatility_regime"`) | **80% PICP: `37.5% -> 100.0%`** (+62.5 pts interval coverage) |
+| **`Normal` Routine Handover** (`Reactor_Press`, kPa) | *"all units green, routine shift handover, no work planned"* | **Silence Gate (`text = None`)** | **0.0% degradation** (avoids `+11.4%` forced-text penalty) |
+
+### 9-case / 8-regime physical-unit benchmark (`amazon/chronos-3-small`)
+
+| Regime & Sensor | `L0: No Text` RMSE | `L1: v1 Canonical` | `L2: v1 + value_hints` | 80% PICP (`L0 -> Best v1`) |
+|---|---:|---:|---:|---:|
+| `IDV(6)` Feed Isolation (`A_Feed`, kscmh) | `0.2565` | **-64.3%** | **-99.5%** | `0.0% -> 37.5%` |
+| `IDV(1)` Feed-Ratio Step (`A_Feed`, kscmh) | `0.3286` | **-35.1%** | **-42.3%** | `18.8% -> 28.1%` |
+| `IDV(5)` Condenser Step (`Sep_Temp`, C) | `1.5305` | **-69.1%** | **-44.4%** | `0.0% -> 100.0%` |
+| `IDV(4)` Cooling Impulse (`Reactor_Temp`, C) | `0.0434` | `+7.5%` | **-12.8%** | `90.6% -> 62.5%` |
+| `IDV(13)` Kinetics Drift (`Reactor_Press`, kPa, `t=240`) | `35.123` | **-19.7%** | **-52.3%** | `53.1% -> 100.0%` |
+| `IDV(11)` CW Random Noise (`Reactor_Temp`, C) | `0.1058` | `-0.1%` | `-0.2%` | **`65.6% -> 100.0%`** |
+| `IDV(14)` Sticky Valve (`Reactor_Temp`, C) | `0.2263` | `+0.1%` | `+0.1%` | **`37.5% -> 100.0%`** |
+| `IDV(8)` Feed Variance (`Reactor_Press`, kPa) | `49.386` | `+22.5%` | `+22.0%` | `87.5% -> 71.9%` |
+| `Normal` Steady-State (`Reactor_Press`, kPa) | `8.677` | `+11.4%` | **-21.3%** | `84.4% -> 93.8%` |
+
+![6-regime Chronos-3 v1 forecast traces](results/chronos3_v1_forecast_traces.png)
+![8-regime RMSE gains and PICP calibration](results/chronos3_v1_8regime_study.png)
+
+### Rolling-window robustness, false-alarm risk & zero-extra-VRAM semantic routing
+
+- **Rolling-window reality check (6 cutoffs per regime):** On `IDV(11)` cooling-water noise (`t=160..360`), `v1` volatility text hit **100.0% 80% PICP on all 6/6 windows** (`+13.5 ± 13.8 pts`). On `IDV(13)` slow drift (`t=220..320`), however, naive linear extrapolation of the past-40-step slope hurt on 5/6 windows (`+48.9 ± 74.3%` RMSE) because closed-loop PID control reverses local pressure trends. Text steering belongs on **known exogenous events and volatility regimes**, not blind linear drift extrapolation.
+- **Asymmetric risk of bad logs:** A false-alarm feed-drop log during `Normal` operation inflated RMSE by **+403.7%** (`0.0443 -> 0.2232 kscmh`); a wrong-sign `+100%` log on `IDV(6)` added **+57.8%**; a false-alarm thermal spike on `Normal` added **+44.4%**.
+- **Zero-extra-VRAM semantic router:** Reusing `Chronos3Pipeline`'s already-loaded `Qwen3-Embedding-0.6B` (`pipe.text_encoder._load()`, **0 MB extra VRAM**) routed 18 noisy, abbreviated operator logs into `v1` templates or the silence gate at **94.4% accuracy (17/18)** and **100% silence-gate precision / 75% recall**.
+
+![Rolling-window robustness and false-alarm stress tests](results/chronos3_robustness_and_false_alarm.png)
+![Zero-extra-VRAM Qwen3 semantic router heatmap](results/chronos3_semantic_router_eval.png)
 
 ## Interactive Web App (TEP Forecast Bench)
 
