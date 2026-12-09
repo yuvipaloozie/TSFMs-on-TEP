@@ -284,9 +284,9 @@ export default function App() {
   const faultName = meta?.faults[String(faultId)]?.name ?? `IDV(${faultId})`;
 
   return (
-    <div className="min-h-screen bg-[#f5f5f3] text-[#161716] flex">
+    <div className="min-h-screen bg-transparent text-[#161716] flex">
       {/* Slim Left Navigation Rail */}
-      <aside className="w-[56px] shrink-0 border-r border-[#e6e6e2] bg-white flex flex-col items-center py-4 justify-between sticky top-0 h-screen">
+      <aside className="w-[56px] shrink-0 border-r border-white/70 bg-white/60 backdrop-blur-xl flex flex-col items-center py-4 justify-between sticky top-0 h-screen">
         <div className="flex flex-col items-center gap-6">
           <div className="size-9 flex items-center justify-center">
             <BrandMark />
@@ -357,7 +357,7 @@ export default function App() {
               <span className="text-[#c8cac6]">/</span>
               <span className="text-[#737673]">TSFMs on TEP</span>
             </div>
-            <div className="inline-flex items-center rounded-full bg-white border border-[#e5e6e2] p-0.5 text-[12px]">
+            <div className="inline-flex items-center rounded-full glass-subtle p-0.5 text-[12px]">
               {(
                 [
                   ["overview", "Flowsheet"],
@@ -382,7 +382,7 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-full bg-white border border-[#e5e6e2] h-9 px-3.5">
+            <div className="inline-flex items-center rounded-full glass-subtle h-9 px-3.5">
               <Layers className="size-3.5 text-[#828682] shrink-0 mr-2 pointer-events-none" />
               <select
                 value={model}
@@ -397,7 +397,7 @@ export default function App() {
               </select>
             </div>
 
-            <div className="inline-flex items-center rounded-full bg-white border border-[#e5e6e2] h-9 px-3.5">
+            <div className="inline-flex items-center rounded-full glass-subtle h-9 px-3.5">
               <SlidersHorizontal className="size-3.5 text-[#828682] shrink-0 mr-2 pointer-events-none" />
               <select
                 value={faultId}

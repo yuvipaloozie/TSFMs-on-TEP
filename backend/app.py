@@ -1,5 +1,5 @@
 """FastAPI backend for TEP Forecast Bench (TSFMs on TEP): live telemetry, fault injection, and real-time TSFM + PINN inference."""
-import asyncio, json, os, threading, time
+import asyncio, json, os, re, threading, time
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -537,11 +537,14 @@ def get_benchmark():
 # ==============================================================================
 
 ROUTER_PROTOTYPES = {
-    "FEED_ISOLATION": "Planned valve isolation or shutdown of feed stream causing flow to drop to zero.",
-    "FEED_STEP_UP": "Planned feed ratio increase or upstream step change raising feed flow or separator temperature to a higher level.",
-    "COOLING_IMPULSE": "Utilities cooling water header switchover causing a brief positive temperature spike that PID control recovers.",
-    "VOLATILITY_WARNING": "Control valve sticking, hunting, or upstream composition noise causing high volatility and wide sensor fluctuations.",
-    "ROUTINE_SILENCE": "Routine shift handover, all units operating at normal steady state with no maintenance, interventions, or setpoint changes.",
+    "LEVEL_SHIFT_DOWN": "Step drop, valve closure, feed isolation, or sudden lasting decrease to a lower baseline or zero.",
+    "LEVEL_SHIFT_UP": "Step increase, feed ratio switch upward, or sudden lasting rise to a higher baseline.",
+    "IMPULSE_UP": "Brief positive spike, temporary upward thermal shock or cooling switchover that recovers quickly.",
+    "IMPULSE_DOWN": "Brief negative dip, temporary downward drop or transient excursion that recovers quickly.",
+    "DRIFT_DOWN": "Slow gradual downward drift, steady decline, fouling, or falling trend over the horizon.",
+    "DRIFT_UP": "Slow gradual upward drift, steady ramp, buildup, or rising trend over the horizon.",
+    "VOLATILITY_UP": "Control valve sticking, hunting, unstable utility noise, erratic swings, or much higher volatility.",
+    "ROUTINE_SILENCE": "Routine shift handover, normal steady state operation, all units green, no planned changes or interventions.",
 }
 
 STEERING_PRESETS = [
@@ -632,7 +635,8 @@ class SteeringRequest(BaseModel):
     raw_log: str = "isolating A-fd blk vlv @ shift chg; flow going to 0"
     use_value_hints: bool = True
     silence_gate_enabled: bool = True
-    confidence_margin: float = 0.02
+    confidence_margin: float = 0.015
+    compare_raw_prose: bool = False
 
 
 def _embed_qwen3(texts: list[str]) -> np.ndarray:
@@ -658,10 +662,11 @@ def _embed_qwen3(texts: list[str]) -> np.ndarray:
     return pooled.cpu().numpy()
 
 
-def _route_operator_log(raw_log: str, confidence_margin: float = 0.02, silence_gate_enabled: bool = True):
+def _route_operator_log(raw_log: str, confidence_margin: float = 0.015, silence_gate_enabled: bool = True):
     intent_names = list(ROUTER_PROTOTYPES.keys())
-    if "router_proto_embs" not in STATE:
+    if "router_proto_embs" not in STATE or STATE.get("router_proto_keys") != intent_names:
         STATE["router_proto_embs"] = _embed_qwen3([ROUTER_PROTOTYPES[k] for k in intent_names])
+        STATE["router_proto_keys"] = intent_names
     proto_embs = STATE["router_proto_embs"]
     log_emb = _embed_qwen3([raw_log.strip() or "routine steady state"])[0]
     sims = (proto_embs @ log_emb).tolist()
@@ -671,20 +676,26 @@ def _route_operator_log(raw_log: str, confidence_margin: float = 0.02, silence_g
     margin = float(sims[order[0]] - sims[order[1]])
 
     gated_to_silence = False
-    gate_reason = "Active exogenous event detected"
+    gate_reason = "Active event matched"
     if not raw_log.strip():
         best_intent = "ROUTINE_SILENCE"
         gated_to_silence = True
         gate_reason = "Empty log -> Silence Gate"
     elif silence_gate_enabled and best_intent == "ROUTINE_SILENCE":
         gated_to_silence = True
-        gate_reason = "Routine steady-state handover -> Silence Gate (text = None)"
+        gate_reason = "Routine handover -> Silence Gate (text = None)"
     elif silence_gate_enabled and margin < confidence_margin:
         gated_to_silence = True
-        gate_reason = f"Low router margin ({margin:.3f} < {confidence_margin:.2f}) -> Safe fallback to Silence Gate"
+        gate_reason = f"Low margin ({margin:.3f}) -> Safe Silence Gate"
 
     return {
         "scores": scores,
+        "top_matches": [
+            {"intent": intent_names[idx], "score": round(float(sims[idx]), 3)}
+            for idx in order[:3]
+        ],
+        "embedding_dim": int(len(log_emb)),
+        "embedding_preview": [round(float(v), 4) for v in log_emb[:6]],
         "top_intent": best_intent,
         "top_cosine": round(float(sims[order[0]]), 4),
         "margin": round(margin, 4),
@@ -693,42 +704,127 @@ def _route_operator_log(raw_log: str, confidence_margin: float = 0.02, silence_g
     }
 
 
-def _build_v1_statement(intent: str, ctx: np.ndarray, nom_mean: float, horizon: int, use_value_hints: bool):
+def _extract_nl_slots(raw_log: str, horizon: int) -> dict:
+    """Extracts optional timing, duration, percentage, target value, and volatility multiplier from free text."""
+    txt = raw_log.lower()
+    slots: dict = {}
+
+    # Start step: "at step 8", "in 6 steps", "after 15 min"
+    m_start = re.search(r"(?:at|in|after|starting(?:\s+at)?)\s+step\s*(\d+)", txt)
+    if not m_start:
+        m_start = re.search(r"(?:in|after)\s+(\d+)\s*steps?", txt)
+    if m_start:
+        slots["start_step"] = max(0, min(horizon - 2, int(m_start.group(1))))
+    else:
+        m_min = re.search(r"(?:in|after)\s+(\d+)\s*(?:min|mins|minutes)", txt)
+        if m_min:
+            slots["start_step"] = max(0, min(horizon - 2, int(round(int(m_min.group(1)) / 3.0))))
+
+    # Duration: "over 10 steps", "for 6 steps", "over 24 minutes"
+    m_dur = re.search(r"(?:over|for|lasting)\s+(\d+)\s*steps?", txt)
+    if m_dur:
+        slots["duration"] = max(2, min(horizon, int(m_dur.group(1))))
+    else:
+        m_dmin = re.search(r"(?:over|for|lasting)\s+(\d+)\s*(?:min|mins|minutes)", txt)
+        if m_dmin:
+            slots["duration"] = max(2, min(horizon, int(round(int(m_dmin.group(1)) / 3.0))))
+
+    # Percentage: "by 40%", "50% drop", "cut in half"
+    m_pct = re.search(r"(\d+(?:\.\d+)?)\s*%", txt)
+    if m_pct:
+        slots["pct"] = float(m_pct.group(1))
+    elif "half" in txt:
+        slots["pct"] = 50.0
+    elif "double" in txt or "2x" in txt:
+        slots["pct"] = 100.0
+
+    # Volatility multiplier: "4x", "3.5 times"
+    m_mult = re.search(r"(\d+(?:\.\d+)?)\s*(?:x\b|times)", txt)
+    if m_mult:
+        slots["mult"] = max(0.5, min(12.0, float(m_mult.group(1))))
+
+    # Explicit target number: "to 0", "-> 0", "at 2750", "reach 121.0"
+    m_tgt = re.search(r"(?:to|->|at|reach|around|roughly|near|below|above)\s+(-?\d+(?:\.\d+)?)(?!\s*(?:%|x\b|step|min|hr|hour))", txt)
+    if m_tgt:
+        slots["target_val"] = float(m_tgt.group(1))
+    elif re.search(r"\b(?:zero|shut(?:down)?|cutout|isolat)\b", txt):
+        slots["zero_hint"] = True
+
+    return slots
+
+
+def _build_v1_statement(intent: str, raw_log: str, ctx: np.ndarray, nom_mean: float, horizon: int, use_value_hints: bool):
     from chronos.chronos3.text.translation import Statement
 
+    slots = _extract_nl_slots(raw_log, horizon)
+    start = slots.get("start_step", 0)
     recent = float(ctx[-1])
     ctx_mean = float(ctx.mean())
     ctx_rng = float(ctx.max() - ctx.min())
 
-    if intent == "FEED_ISOLATION":
+    if intent in ("LEVEL_SHIFT_DOWN", "LEVEL_SHIFT_UP"):
+        sign_word = "negative" if intent == "LEVEL_SHIFT_DOWN" else "positive"
         if use_value_hints:
-            sent = "a lasting negative level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with values at exactly 0 while it lasts."
-            return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),), value_hints=(0.0,))
-        sent = "a lasting negative level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with a height about 100% of its recent level."
-        return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),))
+            if "target_val" in slots:
+                tgt = round(slots["target_val"], 4)
+                val_phrase = f"with values at exactly {tgt:g} while it lasts" if tgt == 0 else f"with values around {tgt:g} while it lasts"
+                hints = (tgt,)
+            elif intent == "LEVEL_SHIFT_DOWN" and slots.get("zero_hint"):
+                val_phrase = "with values at exactly 0 while it lasts"
+                hints = (0.0,)
+            elif "pct" in slots:
+                frac = slots["pct"] / 100.0
+                tgt = round(ctx_mean * (1.0 - frac if intent == "LEVEL_SHIFT_DOWN" else 1.0 + frac), 3)
+                val_phrase = f"with values around {tgt:g} while it lasts"
+                hints = (tgt,)
+            else:
+                tgt = 0.0 if intent == "LEVEL_SHIFT_DOWN" else round(ctx_mean * 2.0 if ctx_mean < 5.0 else ctx_mean + 1.5 * ctx_rng, 2)
+                val_phrase = f"with values at exactly 0 while it lasts" if tgt == 0.0 else f"with values around {tgt:g} while it lasts"
+                hints = (tgt,)
+            sent = f"a lasting {sign_word} level shift, occurring at {start} steps into the forecast window, settling at a new baseline going forward, {val_phrase}."
+            return Statement(sentence=sent, type="level_shift", episodes=((start, horizon - 1),), value_hints=hints)
 
-    if intent == "FEED_STEP_UP":
+        pct_str = f"{slots['pct']:g}%" if "pct" in slots else "100%"
+        sent = f"a lasting {sign_word} level shift, occurring at {start} steps into the forecast window, settling at a new baseline going forward, with a height about {pct_str} of its recent level."
+        return Statement(sentence=sent, type="level_shift", episodes=((start, horizon - 1),))
+
+    if intent in ("IMPULSE_UP", "IMPULSE_DOWN"):
+        sign_word = "positive" if intent == "IMPULSE_UP" else "negative"
+        dur = slots.get("duration", 8)
+        end = min(horizon - 1, start + dur - 1)
         if use_value_hints:
-            est = round(ctx_mean * 2.0, 3) if ctx_mean < 5.0 else round(ctx_mean + 1.5 * ctx_rng, 2)
-            sent = f"a lasting positive level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with values around {est} while it lasts."
-            return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),), value_hints=(est,))
-        sent = "a lasting positive level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with a height about 100% of its recent level."
-        return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),))
+            if "target_val" in slots:
+                est_peak = round(slots["target_val"], 3)
+            else:
+                delta = 1.5 * ctx_rng * (1.0 if intent == "IMPULSE_UP" else -1.0)
+                est_peak = round(recent + delta, 2)
+            sent = f"a one-off {sign_word} shock, at {start} steps into the forecast window, decaying exponentially over {dur} steps, with its extreme at about {est_peak:g}."
+            return Statement(sentence=sent, type="jump", episodes=((start, end),), value_hints=(est_peak, round(nom_mean, 2)))
+        sent = f"a one-off {sign_word} shock, at {start} steps into the forecast window, decaying exponentially over {dur} steps, with a peak height around 1.5 of the context range."
+        return Statement(sentence=sent, type="jump", episodes=((start, end),))
 
-    if intent == "COOLING_IMPULSE":
+    if intent in ("DRIFT_DOWN", "DRIFT_UP"):
+        dir_word = "falling" if intent == "DRIFT_DOWN" else "rising"
+        dur = slots.get("duration", horizon - start)
+        end = min(horizon - 1, start + dur - 1)
         if use_value_hints:
-            est_peak = round(recent + 1.5 * ctx_rng, 2)
-            sent = f"a one-off positive shock, at 0 steps into the forecast window, decaying exponentially over 8 steps, with its extreme at about {est_peak}."
-            return Statement(sentence=sent, type="jump", episodes=((0, 7),), value_hints=(est_peak, round(nom_mean, 2)))
-        sent = "a one-off positive shock, at 0 steps into the forecast window, decaying exponentially over 8 steps, with a peak height around 1.5 of the context range."
-        return Statement(sentence=sent, type="jump", episodes=((0, 7),))
+            if "target_val" in slots:
+                est_end = round(slots["target_val"], 2)
+            elif "pct" in slots:
+                frac = slots["pct"] / 100.0
+                est_end = round(recent * (1.0 - frac if intent == "DRIFT_DOWN" else 1.0 + frac), 2)
+            else:
+                est_end = round(recent + (1.5 * ctx_rng * (-1.0 if intent == "DRIFT_DOWN" else 1.0)), 2)
+            sent = f"a {dir_word} drift in the mean, beginning at {start} steps into the forecast window, at a steady rate, arriving at about {est_end:g} by its end, ending around {end + 1} steps into the forecast window."
+            return Statement(sentence=sent, type="mean_trend", episodes=((start, end),), value_hints=(est_end,))
+        sent = f"a {dir_word} drift in the mean, beginning at {start} steps into the forecast window, at a steady rate, ending about 1.5 of the context range {'below' if intent == 'DRIFT_DOWN' else 'above'} its start after {dur} steps."
+        return Statement(sentence=sent, type="mean_trend", episodes=((start, end),))
 
-    if intent == "VOLATILITY_WARNING":
-        mult = "8.0x" if use_value_hints else "5.0x"
-        sent = f"volatility steps to a noisier level and holds, starting 0 steps into the forecast window, with volatility roughly {mult} the baseline."
-        return Statement(sentence=sent, type="volatility_regime", episodes=((0, horizon - 1),))
+    if intent == "VOLATILITY_UP":
+        mult = slots.get("mult", 6.0 if use_value_hints else 4.0)
+        sent = f"volatility steps to a noisier level and holds, starting {start} steps into the forecast window, with volatility roughly {mult:.1f}x the baseline."
+        return Statement(sentence=sent, type="volatility_regime", episodes=((start, horizon - 1),))
 
-    # Forced steady-state statement when Silence Gate is explicitly bypassed
     sent = "volatility steps to a calmer level and holds, starting 0 steps into the forecast window, with volatility roughly 0.8x the baseline."
     return Statement(sentence=sent, type="volatility_regime", episodes=((0, horizon - 1),))
 
@@ -782,7 +878,7 @@ def run_steering_pipeline(req: SteeringRequest):
 
     # Step 2: Translate to official v1 Statement (or Silence Gate)
     stmt = None if router["gated_to_silence"] else _build_v1_statement(
-        router["top_intent"], ctx, nom_mean, horizon, req.use_value_hints
+        router["top_intent"], req.raw_log, ctx, nom_mean, horizon, req.use_value_hints
     )
 
     ts = pd.date_range("2026-01-01 00:00", periods=ctx_len, freq="3min")
@@ -814,12 +910,29 @@ def run_steering_pipeline(req: SteeringRequest):
             st_q50 = pred_st["0.5"].to_numpy().astype(float)
             st_q90 = pred_st["0.9"].to_numpy().astype(float)
 
+        raw_q50 = None
+        if req.compare_raw_prose and req.raw_log.strip():
+            from chronos.chronos3.text.translation import Statement as _Stmt
+            raw_ft = ForecastTexts(
+                freq="3min",
+                prediction_length=horizon,
+                text_version=1,
+                items={"s0": ItemTranslation(cutoff=ts[-1], statements=(_Stmt(sentence=req.raw_log.strip(), type="other", episodes=((0, horizon - 1),)),))},
+            )
+            pred_raw = pipe.predict_df(
+                df_in, prediction_length=horizon, quantile_levels=[0.1, 0.5, 0.9], text=raw_ft, context_upsampling=False
+            )
+            raw_q50 = pred_raw["0.5"].to_numpy().astype(float)
+
     lat_ms = (time.perf_counter() - t_start) * 1000.0
     rmse_l0 = float(np.sqrt(np.mean((fut - l0_q50) ** 2)))
     rmse_st = float(np.sqrt(np.mean((fut - st_q50) ** 2)))
     rmse_delta = (rmse_st - rmse_l0) / max(rmse_l0, 1e-8) * 100.0
     picp_l0 = float(np.mean((fut >= l0_q10) & (fut <= l0_q90)) * 100.0)
     picp_st = float(np.mean((fut >= st_q10) & (fut <= st_q90)) * 100.0)
+
+    rmse_raw = None if raw_q50 is None else float(np.sqrt(np.mean((fut - raw_q50) ** 2)))
+    rmse_raw_delta = None if rmse_raw is None else round((rmse_raw - rmse_l0) / max(rmse_l0, 1e-8) * 100.0, 1)
 
     return {
         "fault_id": fault_id,
@@ -838,6 +951,8 @@ def run_steering_pipeline(req: SteeringRequest):
             "rmse_l0": round(rmse_l0, 4),
             "rmse_steered": round(rmse_st, 4),
             "rmse_delta_pct": round(rmse_delta, 1),
+            "rmse_raw": None if rmse_raw is None else round(rmse_raw, 4),
+            "rmse_raw_delta_pct": rmse_raw_delta,
             "picp_l0": round(picp_l0, 1),
             "picp_steered": round(picp_st, 1),
         },
@@ -850,6 +965,7 @@ def run_steering_pipeline(req: SteeringRequest):
             "st_q10": [round(float(x), 4) for x in st_q10],
             "st_q50": [round(float(x), 4) for x in st_q50],
             "st_q90": [round(float(x), 4) for x in st_q90],
+            "raw_q50": None if raw_q50 is None else [round(float(x), 4) for x in raw_q50],
         },
     }
 
