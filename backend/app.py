@@ -1,5 +1,5 @@
 """FastAPI backend for TEP Forecast Bench (TSFMs on TEP): live telemetry, fault injection, and real-time TSFM + PINN inference."""
-import asyncio, json, os, time
+import asyncio, json, os, threading, time
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -7,6 +7,8 @@ import torch
 import yaml
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import torch.nn.functional as F
 from hmmlearn.hmm import GaussianHMM
 from sklearn.linear_model import Ridge
 
@@ -38,6 +40,7 @@ app.add_middleware(
 )
 
 STATE: dict = {}
+CHRONOS_LOCK = threading.Lock()
 
 AVAILABLE_MODELS = [
     "Chronos-3 (Zero-Shot)",
@@ -527,6 +530,328 @@ def get_benchmark():
     }
     STATE["benchmark_cache"] = payload
     return payload
+
+
+# ==============================================================================
+# Chronos-3 Official v1 Prompt-Steering & Zero-Extra-VRAM Semantic Router API
+# ==============================================================================
+
+ROUTER_PROTOTYPES = {
+    "FEED_ISOLATION": "Planned valve isolation or shutdown of feed stream causing flow to drop to zero.",
+    "FEED_STEP_UP": "Planned feed ratio increase or upstream step change raising feed flow or separator temperature to a higher level.",
+    "COOLING_IMPULSE": "Utilities cooling water header switchover causing a brief positive temperature spike that PID control recovers.",
+    "VOLATILITY_WARNING": "Control valve sticking, hunting, or upstream composition noise causing high volatility and wide sensor fluctuations.",
+    "ROUTINE_SILENCE": "Routine shift handover, all units operating at normal steady state with no maintenance, interventions, or setpoint changes.",
+}
+
+STEERING_PRESETS = [
+    {
+        "id": "idv6_isolation",
+        "label": "IDV(6) Feed Isolation",
+        "fault_id": 6,
+        "sensor": "XMEAS_1",
+        "sensor_name": "A_Feed",
+        "unit": "kscmh",
+        "cutoff": 160,
+        "raw_log": "isolating A-fd blk vlv @ shift chg; flow going to 0",
+        "expected_gate": "FEED_ISOLATION",
+    },
+    {
+        "id": "idv1_ratio",
+        "label": "IDV(1) Feed-Ratio Step",
+        "fault_id": 1,
+        "sensor": "XMEAS_1",
+        "sensor_name": "A_Feed",
+        "unit": "kscmh",
+        "cutoff": 160,
+        "raw_log": "planned A/C feed ratio switch at 08:00; raising A-feed makeup flow to a higher baseline",
+        "expected_gate": "FEED_STEP_UP",
+    },
+    {
+        "id": "idv4_cooling",
+        "label": "IDV(4) Cooling Switch",
+        "fault_id": 4,
+        "sensor": "XMEAS_9",
+        "sensor_name": "Reactor_Temp",
+        "unit": "C",
+        "cutoff": 160,
+        "raw_log": "CW hdr swap in progress, expect brief rx T bump before PID catches",
+        "expected_gate": "COOLING_IMPULSE",
+    },
+    {
+        "id": "idv14_stiction",
+        "label": "IDV(14) Sticky Valve",
+        "fault_id": 14,
+        "sensor": "XMEAS_9",
+        "sensor_name": "Reactor_Temp",
+        "unit": "C",
+        "cutoff": 160,
+        "raw_log": "rx CW control valve sticking and hunting, expect wide temp swings",
+        "expected_gate": "VOLATILITY_WARNING",
+    },
+    {
+        "id": "idv11_noise",
+        "label": "IDV(11) CW Noise",
+        "fault_id": 11,
+        "sensor": "XMEAS_9",
+        "sensor_name": "Reactor_Temp",
+        "unit": "C",
+        "cutoff": 160,
+        "raw_log": "unstable cooling water supply causing erratic high-variance reactor temperature fluctuations",
+        "expected_gate": "VOLATILITY_WARNING",
+    },
+    {
+        "id": "normal_handover",
+        "label": "Normal Handover (Silence)",
+        "fault_id": 0,
+        "sensor": "XMEAS_7",
+        "sensor_name": "Reactor_Press",
+        "unit": "kPa",
+        "cutoff": 240,
+        "raw_log": "all units green, routine shift handover, no work planned",
+        "expected_gate": "ROUTINE_SILENCE",
+    },
+    {
+        "id": "false_alarm_stress",
+        "label": "False-Alarm Stress Test",
+        "fault_id": 0,
+        "sensor": "XMEAS_1",
+        "sensor_name": "A_Feed",
+        "unit": "kscmh",
+        "cutoff": 240,
+        "raw_log": "isolating A-fd blk vlv @ shift chg; flow going to 0",
+        "expected_gate": "FEED_ISOLATION",
+    },
+]
+
+
+class SteeringRequest(BaseModel):
+    fault_id: int = 6
+    sensor: str = "XMEAS_1"
+    cutoff: int = 160
+    raw_log: str = "isolating A-fd blk vlv @ shift chg; flow going to 0"
+    use_value_hints: bool = True
+    silence_gate_enabled: bool = True
+    confidence_margin: float = 0.02
+
+
+def _embed_qwen3(texts: list[str]) -> np.ndarray:
+    _ensure_chronos()
+    pipe = STATE["chronos_pipe"]
+    with CHRONOS_LOCK:
+        tok, mdl = pipe.text_encoder._load()
+        torch.set_default_dtype(torch.float32)
+        param = next(mdl.parameters())
+        dev = param.device
+        mdl_dtype = param.dtype
+        enc = tok(texts, padding=True, truncation=True, max_length=128, return_tensors="pt").to(dev)
+        with torch.no_grad():
+            if dev.type == "cuda" and mdl_dtype in (torch.bfloat16, torch.float16):
+                with torch.amp.autocast("cuda", dtype=mdl_dtype):
+                    out = mdl(**enc)
+            else:
+                out = mdl(**enc)
+            seq_lens = enc["attention_mask"].sum(dim=1) - 1
+            b_idx = torch.arange(out.last_hidden_state.size(0), device=dev)
+            pooled = out.last_hidden_state[b_idx, seq_lens]
+            pooled = F.normalize(pooled.float(), p=2, dim=-1)
+    return pooled.cpu().numpy()
+
+
+def _route_operator_log(raw_log: str, confidence_margin: float = 0.02, silence_gate_enabled: bool = True):
+    intent_names = list(ROUTER_PROTOTYPES.keys())
+    if "router_proto_embs" not in STATE:
+        STATE["router_proto_embs"] = _embed_qwen3([ROUTER_PROTOTYPES[k] for k in intent_names])
+    proto_embs = STATE["router_proto_embs"]
+    log_emb = _embed_qwen3([raw_log.strip() or "routine steady state"])[0]
+    sims = (proto_embs @ log_emb).tolist()
+    scores = {name: round(float(s), 4) for name, s in zip(intent_names, sims)}
+    order = sorted(range(len(sims)), key=lambda i: sims[i], reverse=True)
+    best_intent = intent_names[order[0]]
+    margin = float(sims[order[0]] - sims[order[1]])
+
+    gated_to_silence = False
+    gate_reason = "Active exogenous event detected"
+    if not raw_log.strip():
+        best_intent = "ROUTINE_SILENCE"
+        gated_to_silence = True
+        gate_reason = "Empty log -> Silence Gate"
+    elif silence_gate_enabled and best_intent == "ROUTINE_SILENCE":
+        gated_to_silence = True
+        gate_reason = "Routine steady-state handover -> Silence Gate (text = None)"
+    elif silence_gate_enabled and margin < confidence_margin:
+        gated_to_silence = True
+        gate_reason = f"Low router margin ({margin:.3f} < {confidence_margin:.2f}) -> Safe fallback to Silence Gate"
+
+    return {
+        "scores": scores,
+        "top_intent": best_intent,
+        "top_cosine": round(float(sims[order[0]]), 4),
+        "margin": round(margin, 4),
+        "gated_to_silence": gated_to_silence,
+        "gate_reason": gate_reason,
+    }
+
+
+def _build_v1_statement(intent: str, ctx: np.ndarray, nom_mean: float, horizon: int, use_value_hints: bool):
+    from chronos.chronos3.text.translation import Statement
+
+    recent = float(ctx[-1])
+    ctx_mean = float(ctx.mean())
+    ctx_rng = float(ctx.max() - ctx.min())
+
+    if intent == "FEED_ISOLATION":
+        if use_value_hints:
+            sent = "a lasting negative level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with values at exactly 0 while it lasts."
+            return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),), value_hints=(0.0,))
+        sent = "a lasting negative level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with a height about 100% of its recent level."
+        return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),))
+
+    if intent == "FEED_STEP_UP":
+        if use_value_hints:
+            est = round(ctx_mean * 2.0, 3) if ctx_mean < 5.0 else round(ctx_mean + 1.5 * ctx_rng, 2)
+            sent = f"a lasting positive level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with values around {est} while it lasts."
+            return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),), value_hints=(est,))
+        sent = "a lasting positive level shift, occurring at 0 steps into the forecast window, settling at a new baseline going forward, with a height about 100% of its recent level."
+        return Statement(sentence=sent, type="level_shift", episodes=((0, horizon - 1),))
+
+    if intent == "COOLING_IMPULSE":
+        if use_value_hints:
+            est_peak = round(recent + 1.5 * ctx_rng, 2)
+            sent = f"a one-off positive shock, at 0 steps into the forecast window, decaying exponentially over 8 steps, with its extreme at about {est_peak}."
+            return Statement(sentence=sent, type="jump", episodes=((0, 7),), value_hints=(est_peak, round(nom_mean, 2)))
+        sent = "a one-off positive shock, at 0 steps into the forecast window, decaying exponentially over 8 steps, with a peak height around 1.5 of the context range."
+        return Statement(sentence=sent, type="jump", episodes=((0, 7),))
+
+    if intent == "VOLATILITY_WARNING":
+        mult = "8.0x" if use_value_hints else "5.0x"
+        sent = f"volatility steps to a noisier level and holds, starting 0 steps into the forecast window, with volatility roughly {mult} the baseline."
+        return Statement(sentence=sent, type="volatility_regime", episodes=((0, horizon - 1),))
+
+    # Forced steady-state statement when Silence Gate is explicitly bypassed
+    sent = "volatility steps to a calmer level and holds, starting 0 steps into the forecast window, with volatility roughly 0.8x the baseline."
+    return Statement(sentence=sent, type="volatility_regime", episodes=((0, horizon - 1),))
+
+
+@app.get("/api/steering/presets")
+def get_steering_presets():
+    _init_engine()
+    res_dir = ROOT / "results"
+    regime_df = pd.read_csv(res_dir / "chronos3_v1_8regime_study.csv") if (res_dir / "chronos3_v1_8regime_study.csv").exists() else pd.DataFrame()
+    stress_df = pd.read_csv(res_dir / "chronos3_false_alarm_stress.csv") if (res_dir / "chronos3_false_alarm_stress.csv").exists() else pd.DataFrame()
+    return {
+        "presets": STEERING_PRESETS,
+        "regime_benchmark": regime_df.to_dict(orient="records") if not regime_df.empty else [],
+        "false_alarm_benchmark": stress_df.to_dict(orient="records") if not stress_df.empty else [],
+    }
+
+
+@app.post("/api/steering/run")
+def run_steering_pipeline(req: SteeringRequest):
+    _init_engine()
+    _ensure_chronos()
+    from chronos.chronos3.text.translation import ForecastTexts, ItemTranslation
+
+    splits = STATE["splits"]
+    ctx_len = STATE["ctx"]
+    horizon = STATE["horizon"]
+    pipe = STATE["chronos_pipe"]
+
+    if req.fault_id not in STATE["fault_series_phys"]:
+        fault_id = 6
+    else:
+        fault_id = req.fault_id
+
+    if req.sensor in splits.signal_cols:
+        sig_idx = splits.signal_cols.index(req.sensor)
+        sig_col = req.sensor
+    else:
+        sig_idx = 0
+        sig_col = splits.signal_cols[0]
+
+    sig_meta = next((s for s in STATE["cfg"]["signals"] if s["col"] == sig_col), {"label": sig_col, "quantity": ""})
+    phys = STATE["fault_series_phys"][fault_id][:, sig_idx].astype(np.float32)
+    t0 = max(ctx_len, min(int(req.cutoff), len(phys) - horizon - 1))
+    ctx = phys[t0 - ctx_len : t0]
+    fut = phys[t0 : t0 + horizon]
+    nom_mean = float(splits.scaler.mean_[sig_idx])
+
+    # Step 1: Route pre-event free prose with Qwen3-Embedding-0.6B (0 MB extra VRAM)
+    t_start = time.perf_counter()
+    router = _route_operator_log(req.raw_log, req.confidence_margin, req.silence_gate_enabled)
+
+    # Step 2: Translate to official v1 Statement (or Silence Gate)
+    stmt = None if router["gated_to_silence"] else _build_v1_statement(
+        router["top_intent"], ctx, nom_mean, horizon, req.use_value_hints
+    )
+
+    ts = pd.date_range("2026-01-01 00:00", periods=ctx_len, freq="3min")
+    df_in = pd.DataFrame({"item_id": "s0", "timestamp": ts, "target": ctx})
+
+    # Step 3 & 4: Baseline (No Text) + Steered forecast under lock + float32 default dtype
+    with CHRONOS_LOCK:
+        torch.set_default_dtype(torch.float32)
+        pred_l0 = pipe.predict_df(
+            df_in, prediction_length=horizon, quantile_levels=[0.1, 0.5, 0.9], text=None, context_upsampling=False
+        )
+        l0_q10 = pred_l0["0.1"].to_numpy().astype(float)
+        l0_q50 = pred_l0["0.5"].to_numpy().astype(float)
+        l0_q90 = pred_l0["0.9"].to_numpy().astype(float)
+
+        if stmt is None:
+            st_q10, st_q50, st_q90 = l0_q10, l0_q50, l0_q90
+        else:
+            ft = ForecastTexts(
+                freq="3min",
+                prediction_length=horizon,
+                text_version=1,
+                items={"s0": ItemTranslation(cutoff=ts[-1], statements=(stmt,))},
+            )
+            pred_st = pipe.predict_df(
+                df_in, prediction_length=horizon, quantile_levels=[0.1, 0.5, 0.9], text=ft, context_upsampling=False
+            )
+            st_q10 = pred_st["0.1"].to_numpy().astype(float)
+            st_q50 = pred_st["0.5"].to_numpy().astype(float)
+            st_q90 = pred_st["0.9"].to_numpy().astype(float)
+
+    lat_ms = (time.perf_counter() - t_start) * 1000.0
+    rmse_l0 = float(np.sqrt(np.mean((fut - l0_q50) ** 2)))
+    rmse_st = float(np.sqrt(np.mean((fut - st_q50) ** 2)))
+    rmse_delta = (rmse_st - rmse_l0) / max(rmse_l0, 1e-8) * 100.0
+    picp_l0 = float(np.mean((fut >= l0_q10) & (fut <= l0_q90)) * 100.0)
+    picp_st = float(np.mean((fut >= st_q10) & (fut <= st_q90)) * 100.0)
+
+    return {
+        "fault_id": fault_id,
+        "sensor": sig_col,
+        "sensor_label": sig_meta["label"],
+        "cutoff": t0,
+        "latency_ms": round(lat_ms, 1),
+        "router": router,
+        "statement": None if stmt is None else {
+            "type": stmt.type,
+            "sentence": stmt.sentence,
+            "episodes": [list(ep) for ep in stmt.episodes],
+            "value_hints": list(stmt.value_hints) if stmt.value_hints else [],
+        },
+        "metrics": {
+            "rmse_l0": round(rmse_l0, 4),
+            "rmse_steered": round(rmse_st, 4),
+            "rmse_delta_pct": round(rmse_delta, 1),
+            "picp_l0": round(picp_l0, 1),
+            "picp_steered": round(picp_st, 1),
+        },
+        "series": {
+            "history": [round(float(x), 4) for x in ctx[-24:]],
+            "actual": [round(float(x), 4) for x in fut],
+            "l0_q10": [round(float(x), 4) for x in l0_q10],
+            "l0_q50": [round(float(x), 4) for x in l0_q50],
+            "l0_q90": [round(float(x), 4) for x in l0_q90],
+            "st_q10": [round(float(x), 4) for x in st_q10],
+            "st_q50": [round(float(x), 4) for x in st_q50],
+            "st_q90": [round(float(x), 4) for x in st_q90],
+        },
+    }
 
 
 @app.websocket("/ws/stream")

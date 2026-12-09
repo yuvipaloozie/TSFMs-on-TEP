@@ -15,6 +15,7 @@ import {
   BarChart3,
   Cpu,
   Layers,
+  MessageSquareCode,
   Pause,
   Play,
   RotateCcw,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { TepFlowsheet, type UnitState } from "./components/TepFlowsheet";
 import { BenchmarkAnalytics, type BenchmarkPayload } from "./components/BenchmarkAnalytics";
+import { PromptSteeringLab } from "./components/PromptSteeringLab";
 import { cn } from "./lib/utils";
 
 interface SignalMeta {
@@ -167,7 +169,7 @@ export default function App() {
   const [step, setStep] = useState<number>(148);
   const [playing, setPlaying] = useState<boolean>(true);
   const [selectedSignal, setSelectedSignal] = useState<string>("XMEAS_7");
-  const [view, setView] = useState<"overview" | "benchmark">("overview");
+  const [view, setView] = useState<"overview" | "benchmark" | "steering">("overview");
   const [wsStatus, setWsStatus] = useState<"connecting" | "live" | "offline">("connecting");
   const [switchingModel, setSwitchingModel] = useState<boolean>(false);
 
@@ -311,6 +313,16 @@ export default function App() {
               <BarChart3 className="size-4" />
             </button>
             <button
+              onClick={() => setView("steering")}
+              title="Prompt Steering Pipeline"
+              className={cn(
+                "size-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer",
+                view === "steering" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716]"
+              )}
+            >
+              <MessageSquareCode className="size-4" />
+            </button>
+            <button
               onClick={handleTogglePlay}
               title={playing ? "Pause" : "Resume"}
               className="size-9 rounded-xl flex items-center justify-center text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716] cursor-pointer"
@@ -339,12 +351,34 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Breadcrumb & Controls Header */}
         <header className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-[13px]">
-            <span className="font-semibold text-[#161716]">TEP Forecast Bench</span>
-            <span className="text-[#c8cac6]">/</span>
-            <span className="text-[#737673]">TSFMs on TEP</span>
-            <span className="text-[#c8cac6]">/</span>
-            <span className="text-[#161716]">{view === "overview" ? "Flowsheet" : "Benchmarks"}</span>
+          <div className="flex items-center gap-3 text-[13px]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[#161716]">TEP Forecast Bench</span>
+              <span className="text-[#c8cac6]">/</span>
+              <span className="text-[#737673]">TSFMs on TEP</span>
+            </div>
+            <div className="inline-flex items-center rounded-full bg-white border border-[#e5e6e2] p-0.5 text-[12px]">
+              {(
+                [
+                  ["overview", "Flowsheet"],
+                  ["benchmark", "Benchmarks"],
+                  ["steering", "Prompt Steering"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setView(key)}
+                  className={cn(
+                    "px-3 py-1 rounded-full font-medium transition-colors cursor-pointer",
+                    view === key
+                      ? "bg-[#18181b] text-white"
+                      : "text-[#737673] hover:text-[#161716]"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -646,7 +680,7 @@ export default function App() {
               </section>
             </aside>
           </main>
-        ) : (
+        ) : view === "benchmark" ? (
           <BenchmarkAnalytics
             data={benchmark}
             ablationRows={ablationRows}
@@ -655,6 +689,11 @@ export default function App() {
               setView("overview");
             }}
             onBackToFlowsheet={() => setView("overview")}
+          />
+        ) : (
+          <PromptSteeringLab
+            signals={meta?.signals ?? []}
+            faults={meta?.faults ?? {}}
           />
         )}
       </div>
