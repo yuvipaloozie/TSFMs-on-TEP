@@ -291,13 +291,35 @@ export default function App() {
           <div className="size-9 flex items-center justify-center">
             <BrandMark />
           </div>
+          <div className="flex flex-col items-center gap-1.5 p-1 rounded-2xl glass-subtle">
+            <button
+              onClick={handleTogglePlay}
+              title={playing ? "Pause stream" : "Resume stream"}
+              className={cn(
+                "size-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs",
+                playing
+                  ? "bg-[#0f5c4d] text-white hover:bg-[#0c4a3e]"
+                  : "bg-[#18181b] text-white hover:bg-[#27272a]"
+              )}
+            >
+              {playing ? <Pause className="size-4" /> : <Play className="size-4 ml-0.5" />}
+            </button>
+            <button
+              onClick={handleReset}
+              title="Reset to t=140"
+              className="size-8 rounded-xl flex items-center justify-center text-[#525552] hover:bg-white/80 hover:text-[#161716] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+          </div>
+          <div className="w-6 h-px bg-black/10" />
           <nav className="flex flex-col items-center gap-2">
             <button
               onClick={() => setView("overview")}
               title="Flowsheet"
               className={cn(
                 "size-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer",
-                view === "overview" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716]"
+                view === "overview" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-white/70 hover:text-[#161716]"
               )}
             >
               <Activity className="size-4" />
@@ -307,7 +329,7 @@ export default function App() {
               title="Benchmark Results"
               className={cn(
                 "size-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer",
-                view === "benchmark" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716]"
+                view === "benchmark" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-white/70 hover:text-[#161716]"
               )}
             >
               <BarChart3 className="size-4" />
@@ -317,24 +339,10 @@ export default function App() {
               title="Prompt Steering Pipeline"
               className={cn(
                 "size-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer",
-                view === "steering" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716]"
+                view === "steering" ? "bg-[#18181b] text-white" : "text-[#737673] hover:bg-white/70 hover:text-[#161716]"
               )}
             >
               <MessageSquareCode className="size-4" />
-            </button>
-            <button
-              onClick={handleTogglePlay}
-              title={playing ? "Pause" : "Resume"}
-              className="size-9 rounded-xl flex items-center justify-center text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716] cursor-pointer"
-            >
-              {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-            </button>
-            <button
-              onClick={handleReset}
-              title="Reset to t=140"
-              className="size-9 rounded-xl flex items-center justify-center text-[#737673] hover:bg-[#f2f3f0] hover:text-[#161716] cursor-pointer"
-            >
-              <RotateCcw className="size-4" />
             </button>
           </nav>
         </div>
