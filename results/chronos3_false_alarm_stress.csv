@@ -1,0 +1,4 @@
+Stress_Test,Baseline_RMSE,BadLog_RMSE,Penalty_%
+False Alarm: Feed Drop on Normal,0.0443,0.2232,403.7
+False Alarm: Thermal Spike on Normal,0.0195,0.0282,44.4
+Wrong Sign: +100% Log on IDV(6) Drop,0.2565,0.4048,57.8

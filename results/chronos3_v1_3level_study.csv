@@ -1,0 +1,13 @@
+Case,Sensor,Level,RMSE_Phys,RMSE_z,RMSE_vs_L0_%,Mean_Shift_Phys,PICP_80%,Latency_ms
+IDV(6) Severe Step,A_Feed (kscmh),L0: No Text,0.2565,8.993,0.0,0.0,0.0,4903.5
+IDV(6) Severe Step,A_Feed (kscmh),L1: v1 Canonical,0.0915,3.207,-64.3,-0.1652,37.5,6103.6
+IDV(6) Severe Step,A_Feed (kscmh),L2: v1 + value_hints,0.0012,0.043,-99.5,-0.2566,3.1,349.5
+IDV(4) PID Impulse,Reactor_Temp (C),L0: No Text,0.0434,2.331,0.0,0.0,90.6,180.3
+IDV(4) PID Impulse,Reactor_Temp (C),L1: v1 Canonical,0.0467,2.505,7.5,0.0308,37.5,383.3
+IDV(4) PID Impulse,Reactor_Temp (C),L2: v1 + value_hints,0.0379,2.032,-12.8,0.0201,62.5,716.7
+IDV(13) Slow Drift,Reactor_Press (kPa),L0: No Text,35.123,6.68,0.0,0.0,53.1,255.4
+IDV(13) Slow Drift,Reactor_Press (kPa),L1: v1 Canonical,28.2075,5.365,-19.7,-6.3842,62.5,437.2
+IDV(13) Slow Drift,Reactor_Press (kPa),L2: v1 + value_hints,16.7364,3.183,-52.3,-17.0833,100.0,1522.2
+Normal Steady-State,Reactor_Press (kPa),L0: No Text,8.6772,1.65,0.0,0.0,84.4,664.8
+Normal Steady-State,Reactor_Press (kPa),L1: v1 Canonical,9.6667,1.838,11.4,-0.9374,53.1,1365.9
+Normal Steady-State,Reactor_Press (kPa),L2: v1 + value_hints,6.8296,1.299,-21.3,1.8498,93.8,1503.5

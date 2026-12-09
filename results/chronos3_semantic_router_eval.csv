@@ -1,0 +1,19 @@
+Log_ID,Raw_Operator_Log,True_Intent,Pred_Intent,Top_Cosine,Margin,Correct
+L01,isolating A-fd blk vlv @ shift chg; flow going to 0,FEED_ISOLATION,FEED_ISOLATION,0.586,0.068,True
+L02,maint permit 402: shutting A feed line completely at 0600,FEED_ISOLATION,FEED_ISOLATION,0.663,0.086,True
+L03,"closing feed block valve XV-101 for strainer cleanout, zero flow expected",FEED_ISOLATION,FEED_ISOLATION,0.688,0.109,True
+L04,"planned A-feed cutout for 2 hrs, feed rate will drop to zero",FEED_ISOLATION,FEED_ISOLATION,0.725,0.151,True
+L05,"CW hdr swap in progress, expect brief rx T bump before PID catches",COOLING_IMPULSE,COOLING_IMPULSE,0.617,0.14,True
+L06,switching cooling tower pumps now; short thermal transient expected,COOLING_IMPULSE,COOLING_IMPULSE,0.748,0.152,True
+L07,"utilities transferring reactor cooling water supply, brief temp spike",COOLING_IMPULSE,COOLING_IMPULSE,0.763,0.153,True
+L08,"CW supply switchover @ 0800, quick positive temp excursion then recovery",COOLING_IMPULSE,COOLING_IMPULSE,0.718,0.137,True
+L09,"rx CW control valve sticking and hunting, expect wide temp swings",VOLATILITY_WARNING,VOLATILITY_WARNING,0.786,0.107,True
+L10,"upstream feed comp noisy today, pressure fluctuations much higher",VOLATILITY_WARNING,VOLATILITY_WARNING,0.724,0.08,True
+L11,"valve stiction observed on cooling loop, unstable oscillatory temp",VOLATILITY_WARNING,VOLATILITY_WARNING,0.766,0.046,True
+L12,unstable utility supply causing erratic high-variance reactor swings,VOLATILITY_WARNING,VOLATILITY_WARNING,0.63,0.006,True
+L13,"catalyst deactivation continuing, rx pressure trending down slowly",DRIFT_CONTINUATION,DRIFT_CONTINUATION,0.763,0.137,True
+L14,"ongoing fouling drift in reactor kinetics, gradual pressure decline",DRIFT_CONTINUATION,DRIFT_CONTINUATION,0.814,0.198,True
+L15,"all units green, routine shift handover, no work planned",ROUTINE_SILENCE,ROUTINE_SILENCE,0.79,0.345,True
+L16,"steady ops across reactor and separator, no DCS changes scheduled",ROUTINE_SILENCE,FEED_ISOLATION,0.653,0.015,False
+L17,"normal night shift, everything on setpoint, zero interventions",ROUTINE_SILENCE,ROUTINE_SILENCE,0.684,0.09,True
+L18,handover complete: plant running smooth at nominal steady state,ROUTINE_SILENCE,ROUTINE_SILENCE,0.688,0.056,True

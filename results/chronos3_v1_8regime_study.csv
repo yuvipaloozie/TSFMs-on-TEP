@@ -1,0 +1,28 @@
+Case,Group,Sensor,Level,RMSE_Phys,RMSE_z,RMSE_vs_L0_%,PICP_80%,Band_Width_Ratio
+IDV(6) Feed Isolation,Directional,A_Feed (kscmh),L0: No Text,0.2565,8.993,0.0,0.0,1.0
+IDV(6) Feed Isolation,Directional,A_Feed (kscmh),L1: v1 Canonical,0.0915,3.207,-64.3,37.5,1.85
+IDV(6) Feed Isolation,Directional,A_Feed (kscmh),L2: v1 + value_hints,0.0012,0.043,-99.5,3.1,0.0
+IDV(1) Feed-Ratio Step,Directional,A_Feed (kscmh),L0: No Text,0.3286,11.522,0.0,18.8,1.0
+IDV(1) Feed-Ratio Step,Directional,A_Feed (kscmh),L1: v1 Canonical,0.2133,7.48,-35.1,28.1,1.96
+IDV(1) Feed-Ratio Step,Directional,A_Feed (kscmh),L2: v1 + value_hints,0.1896,6.647,-42.3,25.0,1.25
+IDV(5) Condenser Step,Directional,Sep_Temp (C),L0: No Text,1.5305,7.888,0.0,0.0,1.0
+IDV(5) Condenser Step,Directional,Sep_Temp (C),L1: v1 Canonical,0.4736,2.441,-69.1,65.6,1.39
+IDV(5) Condenser Step,Directional,Sep_Temp (C),L2: v1 + value_hints,0.8516,4.389,-44.4,100.0,3.23
+IDV(4) Cooling Impulse,Directional,Reactor_Temp (C),L0: No Text,0.0434,2.331,0.0,90.6,1.0
+IDV(4) Cooling Impulse,Directional,Reactor_Temp (C),L1: v1 Canonical,0.0467,2.505,7.5,37.5,0.1
+IDV(4) Cooling Impulse,Directional,Reactor_Temp (C),L2: v1 + value_hints,0.0379,2.032,-12.8,62.5,0.15
+IDV(13) Kinetics Drift,Directional,Reactor_Press (kPa),L0: No Text,35.123,6.68,0.0,53.1,1.0
+IDV(13) Kinetics Drift,Directional,Reactor_Press (kPa),L1: v1 Canonical,28.2075,5.365,-19.7,62.5,0.8
+IDV(13) Kinetics Drift,Directional,Reactor_Press (kPa),L2: v1 + value_hints,16.7364,3.183,-52.3,100.0,1.1
+IDV(11) CW Random Noise,Volatility,Reactor_Temp (C),L0: No Text,0.1058,5.677,0.0,65.6,1.0
+IDV(11) CW Random Noise,Volatility,Reactor_Temp (C),L1: v1 Canonical,0.1057,5.67,-0.1,100.0,1.29
+IDV(11) CW Random Noise,Volatility,Reactor_Temp (C),L2: v1 + value_hints,0.1056,5.668,-0.2,100.0,1.84
+IDV(14) Sticky Valve,Volatility,Reactor_Temp (C),L0: No Text,0.2263,12.141,0.0,37.5,1.0
+IDV(14) Sticky Valve,Volatility,Reactor_Temp (C),L1: v1 Canonical,0.2264,12.148,0.1,100.0,1.2
+IDV(14) Sticky Valve,Volatility,Reactor_Temp (C),L2: v1 + value_hints,0.2264,12.149,0.1,100.0,1.37
+IDV(8) Feed Variance,Volatility,Reactor_Press (kPa),L0: No Text,49.3855,9.392,0.0,87.5,1.0
+IDV(8) Feed Variance,Volatility,Reactor_Press (kPa),L1: v1 Canonical,60.5017,11.506,22.5,71.9,0.99
+IDV(8) Feed Variance,Volatility,Reactor_Press (kPa),L2: v1 + value_hints,60.2273,11.454,22.0,71.9,1.06
+Normal Steady-State,Control,Reactor_Press (kPa),L0: No Text,8.6772,1.65,0.0,84.4,1.0
+Normal Steady-State,Control,Reactor_Press (kPa),L1: v1 Canonical,9.6667,1.838,11.4,53.1,0.77
+Normal Steady-State,Control,Reactor_Press (kPa),L2: v1 + value_hints,6.8296,1.299,-21.3,93.8,1.77

@@ -1,0 +1,4 @@
+Scenario,Sensor,Translator_Action,RMSE_NoText,RMSE_Pipeline,RMSE_Change_%
+Scenario A: Scheduled Feed Isolation (IDV6),A_Feed (kscmh),LASTING_LEVEL_SHIFT (target=0),0.2565,0.0012,-99.5
+Scenario B: Cooling Tower Switchover (IDV4),Reactor_Temp (C),"DECAYING_IMPULSE (decay=8 steps, peak_hint=120.52)",0.0434,0.0379,-12.8
+Scenario C: Routine Shift Handover (Normal),Reactor_Press (kPa),GATE_TO_SILENCE (no exogenous event),8.6772,8.6772,0.0
