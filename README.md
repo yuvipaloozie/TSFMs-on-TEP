@@ -64,7 +64,24 @@ Zero-shot TSFMs lead on steady-state forecasting, yet collapse on sustained step
 
 Amazon's Chronos-3 text-steering spec (`chronos/chronos3/text/prompts/v1/system.md`) is **not** designed for raw chemical-engineering prose or equipment tag names. It expects a domain-free restricted vocabulary (`level_shift`, `jump`, `mean_trend`, `volatility_regime`, `waypoint`) paired with structured `episodes` and `value_hints`, and an empty statement list (`text=None`) when no exogenous event is active.
 
-![Operational logs to Chronos-3 forecast architecture](results/chronos3_operational_pipeline_architecture.png)
+```mermaid
+flowchart TD
+    Logs["Pre-event operator log"] --> Router["Qwen3-Embedding-0.6B"]
+    Router --> Gate{"Steer the forecast?"}
+    Gate -->|Yes| Prompt["Chronos-3 v1 statement<br/>Optional value hints"]
+    Gate -->|No| Silent["Silence gate<br/>text = None"]
+    Sensor["Sensor history<br/>Physical units"] --> Model["Chronos-3"]
+    Prompt --> Model
+    Silent --> Model
+    Model --> Forecast["Forecast quantiles<br/>P10 · P50 · P90"]
+
+    classDef active fill:#e5f5ef,stroke:#146958,color:#114c42
+    classDef core fill:#163548,stroke:#163548,color:#ffffff
+    classDef bypass fill:#f4f5f6,stroke:#788591,color:#384858,stroke-dasharray: 5 4
+    class Prompt,Forecast active
+    class Model core
+    class Silent bypass
+```
 
 ### Raw pre-event operator logs -> Chronos-3 `v1` translation examples (zero future leakage)
 
