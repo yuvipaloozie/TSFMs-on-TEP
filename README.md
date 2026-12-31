@@ -8,7 +8,6 @@
 ![Granite TTM-R2](https://img.shields.io/badge/Granite%20TTM--R2-052FAD?style=for-the-badge)
 ![TiRex](https://img.shields.io/badge/TiRex-111827?style=for-the-badge)
 ![PINN-PlantNet](https://img.shields.io/badge/PINN--PlantNet-2E6F5E?style=for-the-badge)
-![LSTM | HMM | ARIMA](https://img.shields.io/badge/LSTM%20%7C%20HMM%20%7C%20ARIMA-4A5568?style=for-the-badge)
 ![Braatz TEP](https://img.shields.io/badge/Dataset-Braatz%20TEP-2C6E8F?style=for-the-badge)
 
 Time series modeling in industry has historically meant fitting a dedicated model for every sensor, loop, or unit from scratch. Time Series Foundation Models (TSFMs) take the opposite approach: pretrained on billions of time points across energy, weather, web traffic, and retail, models like Chronos-3, TimesFM 2.5, Timestral-209M, Granite TTM-R2, and TiRex generate zero-shot forecasts on unseen series with no task-specific training.
